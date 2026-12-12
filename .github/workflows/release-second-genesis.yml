@@ -1,0 +1,74 @@
+name: Add portable Linux archive to Rusticles v0.4.1
+on:
+  push:
+    branches: [release/second-genesis-v0.4.1]
+    paths: [.github/workflows/release-second-genesis.yml]
+permissions:
+  contents: read
+env:
+  RELEASE_SHA: 289e7cde52502e497d360000ccd551ece9173a7c
+  ASSET: Rusticles-v0.4.1-linux-x86_64-musl.tar.gz
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 289e7cde52502e497d360000ccd551ece9173a7c
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Package and verify static Linux executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          grep -Fx 'version = "0.4.1"' Cargo.toml
+          cargo test --locked --all-targets --target x86_64-unknown-linux-musl
+          cargo build --locked --release --target x86_64-unknown-linux-musl
+          mkdir -p package smoke dist
+          cp target/x86_64-unknown-linux-musl/release/rusticles README.md LICENSE package/
+          tar -C package -czf "dist/$ASSET" rusticles README.md LICENSE
+          tar -C smoke -xzf "dist/$ASSET"
+          readelf -l smoke/rusticles | grep -q 'Requesting program interpreter' && exit 1
+          readelf -d smoke/rusticles | grep -q 'NEEDED' && exit 1
+          ./smoke/rusticles --headless --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+          ./smoke/rusticles --headless --classic --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+          cd dist
+          sha256sum "$ASSET" > SHA256SUMS-linux-musl.txt
+          sha256sum -c SHA256SUMS-linux-musl.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-linux
+          path: dist/
+          if-no-files-found: error
+  attach:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-linux
+          path: dist
+      - name: Attach without replacing original assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ShamelesAbyss/Rusticles
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v0.4.1 --jq .object.sha)" = "$RELEASE_SHA"
+          gh release view v0.4.1 --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == false' | grep -Fx true
+          cd dist
+          sha256sum -c SHA256SUMS-linux-musl.txt
+          gh release upload v0.4.1 "$ASSET" SHA256SUMS-linux-musl.txt
+          gh release view v0.4.1 --json body --jq .body > notes.md
+          cat >> notes.md <<'RUSTICLES_PORTABLE_NOTE'
+          
+          **Linux compatibility:** The portable `linux-x86_64-musl.tar.gz` archive is the recommended Linux download. It does not require a particular glibc version; verify it with `SHA256SUMS-linux-musl.txt`. The original dynamically linked Linux archive requires glibc 2.43 and remains available with its original checksum.
+          RUSTICLES_PORTABLE_NOTE
+          gh release edit v0.4.1 --notes-file notes.md
