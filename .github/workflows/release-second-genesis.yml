@@ -1,0 +1,114 @@
+name: Publish Rusticles v0.4.1 Second Genesis
+on:
+  push:
+    branches: [release/second-genesis-v0.4.1]
+permissions:
+  contents: read
+concurrency:
+  group: rusticles-v0-4-1-release
+  cancel-in-progress: false
+env:
+  RELEASE_SHA: 289e7cde52502e497d360000ccd551ece9173a7c
+jobs:
+  package:
+    name: Package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: Rusticles-v0.4.1-windows-x64.zip
+          - os: ubuntu-latest
+            asset: Rusticles-v0.4.1-linux-x86_64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 289e7cde52502e497d360000ccd551ece9173a7c
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build exact release commit
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          grep -Fx 'version = "0.4.1"' Cargo.toml
+          cargo build --locked --release
+      - name: Archive and smoke test extracted Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path target/release/rusticles.exe,README.md,LICENSE -DestinationPath "${{ matrix.asset }}"
+          Expand-Archive -Path "${{ matrix.asset }}" -DestinationPath smoke
+          & ./smoke/rusticles.exe --headless --classic --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./smoke/rusticles.exe --headless --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+          exit $LASTEXITCODE
+      - name: Archive and smoke test extracted Linux executable
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p package smoke
+          cp target/release/rusticles README.md LICENSE package/
+          tar -C package -czf "${{ matrix.asset }}" rusticles README.md LICENSE
+          tar -C smoke -xzf "${{ matrix.asset }}"
+          ./smoke/rusticles --headless --classic --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+          ./smoke/rusticles --headless --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}-package
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-package'
+          merge-multiple: true
+          path: dist
+      - name: Publish only the qualified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ShamelesAbyss/Rusticles
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          test "$(gh api repos/$GH_REPO/git/ref/heads/main --jq .object.sha)" = "$RELEASE_SHA"
+          test "$(gh api repos/$GH_REPO/actions/runs/49008661839 --jq '.head_sha + " " + .conclusion')" = "$RELEASE_SHA success"
+          test -z "$(git ls-remote --tags https://github.com/$GH_REPO.git refs/tags/v0.4.1)"
+          cd dist
+          sha256sum Rusticles-v0.4.1-linux-x86_64.tar.gz Rusticles-v0.4.1-windows-x64.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat > release-notes.md <<'RUSTICLES_RELEASE_NOTES'
+          Rusticles returns to the terminal with an ecosystem you can watch, replay, and measure. Eight particle types still push and pull through a Conway-style habitat. In new worlds, particles can also feed, reproduce, mutate, and leave lineages behind.
+          
+          ### What’s new
+          - **An evolving ecology.** Particles consume and secrete local nutrients, inherit traits that affect movement and resource use, reproduce with mutation, and die when energy runs out. The terminal shows births, deaths, generations, and active lineages. Classic mode keeps the earlier particle dynamics available as a control.
+          - **Repeatable experiments.** The headless runner accepts explicit seeds, world dimensions, particle counts, tick budgets, and an optional dense-cluster starting condition. It reports timing percentiles and a deterministic state fingerprint. Compare runs from the same build and configuration.
+          - **Faster CPU simulation.** Independent particle motion runs in parallel with Rayon. A documented Windows development run recorded p95 tick times of 1.38, 3.30, and 4.66 ms at 250, 1,000, and 2,000 particles, versus 4.10, 16.32, and 30.59 ms before parallelization. These are simulation timings from that host, not rendered frame rates. Dense interactions remain approximate because each particle checks a bounded set of neighbors.
+          - **Safer saves.** Atomic save writes, migration for older saves, malformed-save handling, and deterministic continuation tests. Back up existing saves before upgrading if you want to keep an untouched copy.
+          
+          ### Start a world
+          ```sh
+          cargo run --locked --release
+          ```
+          
+          Or reproduce the documented 8,000-tick ecology run:
+          ```sh
+          cargo run --locked --release -- --headless --seed 424242 --ticks 8000 --width 96 --height 48 --particles 250
+          ```
+          The documented run ended with 320 particles, 96 births, 27 mutation events, and 26 deaths, with a maximum generation of 2. Add `--classic` for the control. See [Experiments](https://github.com/ShamelesAbyss/Rusticles/blob/289e7cde52502e497d360000ccd551ece9173a7c/EXPERIMENTS.md) for the full setup and limits.
+          
+          ### Verification
+          [Windows and Linux CI](https://github.com/ShamelesAbyss/Rusticles/actions/runs/49008661839) passed formatting, locked tests, strict Clippy, optimized builds, and headless smoke tests for ecology, dense clusters, and classic mode.
+          
+          [Full changes since v0.4.0](https://github.com/ShamelesAbyss/Rusticles/compare/v0.4.0...v0.4.1) · [Second Genesis PR](https://github.com/ShamelesAbyss/Rusticles/pull/1)
+          
+          ### Downloads
+          Choose the Windows ZIP or Linux archive below, extract it, and launch the executable in a terminal. The archives include the README and license. Use `SHA256SUMS.txt` to verify your download.
+          RUSTICLES_RELEASE_NOTES
+          gh release create v0.4.1 Rusticles-v0.4.1-linux-x86_64.tar.gz Rusticles-v0.4.1-windows-x64.zip SHA256SUMS.txt --target "$RELEASE_SHA" --title "Rusticles v0.4.1 | Second Genesis" --notes-file release-notes.md --latest
