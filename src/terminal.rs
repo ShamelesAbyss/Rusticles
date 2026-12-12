@@ -44,7 +44,7 @@ impl Terminal {
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
-                .constraints([Constraint::Min(8), Constraint::Length(5)])
+                .constraints([Constraint::Min(8), Constraint::Length(7)])
                 .split(area);
 
             let field_area = chunks[0];
@@ -84,13 +84,6 @@ impl Terminal {
                 stacks[idx].total += 1;
                 stacks[idx].kinds[kind] += 1;
             }
-
-            let visible_cells = stacks.iter().filter(|stack| stack.total > 0).count();
-            let compressed_particles = world.particles.len().saturating_sub(visible_cells);
-            let mixed_cells = stacks
-                .iter()
-                .filter(|stack| stack.kinds.iter().filter(|count| **count > 0).count() >= 2)
-                .count();
 
             let mut lines = Vec::with_capacity(draw_h);
 
@@ -169,6 +162,13 @@ impl Terminal {
             let active_species = counts.iter().filter(|count| **count > 0).count();
             let (_dead_cells, born_cells, alive_cells, dying_cells) = world.cell_counts();
             let perf = world.perf();
+            let lineages = world.active_lineage_count();
+            let mean_energy = if world.particles.is_empty() {
+                0.0
+            } else {
+                world.particles.iter().map(|particle| particle.energy).sum::<f32>()
+                    / world.particles.len() as f32
+            };
 
             let hud_lines = vec![
                 Line::from(vec![
@@ -184,21 +184,6 @@ impl Terminal {
                     ),
                     Span::raw(" | species "),
                     Span::styled(active_species.to_string(), Style::default().fg(Color::Cyan)),
-                    Span::raw(" | visible "),
-                    Span::styled(
-                        visible_cells.to_string(),
-                        Style::default().fg(Color::Rgb(40, 180, 255)),
-                    ),
-                    Span::raw(" | compressed "),
-                    Span::styled(
-                        compressed_particles.to_string(),
-                        Style::default().fg(Color::Rgb(255, 80, 255)),
-                    ),
-                    Span::raw(" | mixed "),
-                    Span::styled(
-                        mixed_cells.to_string(),
-                        Style::default().fg(Color::Rgb(180, 255, 255)),
-                    ),
                     Span::raw(" | cells b/a/d "),
                     Span::styled(
                         format!("{}/{}/{}", born_cells, alive_cells, dying_cells),
@@ -206,9 +191,26 @@ impl Terminal {
                     ),
                     Span::raw(" | "),
                     Span::styled(
+                        if world.ecology_enabled { "ECOLOGY" } else { "CLASSIC" },
+                        Style::default().fg(Color::Rgb(255, 180, 80)),
+                    ),
+                    Span::raw(" | "),
+                    Span::styled(
                         if paused { "PAUSED" } else { "ALIVE" },
                         Style::default().fg(status_color),
                     ),
+                ]),
+                Line::from(vec![
+                    Span::styled(" LIFE ", Style::default().fg(Color::Cyan)),
+                    Span::raw(format!(
+                        "births {} | mutations {} | deaths {} | lineages {} | energy {:.2} | nutrient {:.3}",
+                        world.births,
+                        world.mutations,
+                        world.deaths,
+                        lineages,
+                        mean_energy,
+                        world.mean_nutrient()
+                    )),
                 ]),
                 Line::from(vec![
                     Span::styled(" amber ", Style::default().fg(species_color(0))),
@@ -231,11 +233,12 @@ impl Terminal {
                 Line::from(vec![
                     Span::styled(" perf ", Style::default().fg(Color::Cyan)),
                     Span::raw(format!(
-                        "step {:.2}ms | particle {:.2}ms | cell {:.2}ms | seed {:.2}ms | buckets {} max {} avg {:.1} | tick {}ms",
+                        "step {:.2}ms | particle {:.2}ms | cell {:.2}ms | seed {:.2}ms | ecology {:.2}ms | buckets {} max {} avg {:.1} | tick {}ms",
                         perf.step_ms,
                         perf.particle_ms,
                         perf.cell_ms,
                         perf.seed_ms,
+                        perf.ecology_ms,
                         perf.bucket_count,
                         perf.max_bucket_load,
                         perf.avg_bucket_load,
@@ -243,7 +246,7 @@ impl Terminal {
                     )),
                 ]),
                 Line::from(vec![Span::raw(
-                    " density: • ● O @ # | q save+quit | s save | n new | r reroll | space/p pause | +/- speed ",
+                    " density: • ● O @ # | q save+quit | s save | n new | r reroll | space/p pause | e ecology | . step paused | +/- speed ",
                 )]),
             ];
 
