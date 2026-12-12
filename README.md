@@ -1,6 +1,12 @@
 <div align="center">
 
-<img src="docs/branding/second-genesis.svg" alt="Rusticles: Second Genesis — conceptual bioluminescent particle colony" width="100%">
+<img src="docs/branding/second-genesis.svg" alt="Rusticles — Second Genesis | Artificial life laboratory" width="100%">
+
+<img src="docs/branding/rusticles-emblem.svg" width="112" alt="Rusticles spiral lineage emblem">
+
+<h1>R U S T I C L E S</h1>
+
+<sub><b>O B S E R V E &nbsp; · &nbsp; I N H E R I T &nbsp; · &nbsp; E V O L V E</b></sub>
 
 [![Rust](https://img.shields.io/badge/Rust-2021-b87333?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![CI](https://img.shields.io/github/actions/workflow/status/ShamelesAbyss/Rusticles/ci.yml?branch=main&style=for-the-badge&label=Windows%20%2B%20Linux)](https://github.com/ShamelesAbyss/Rusticles/actions/workflows/ci.yml)
@@ -10,6 +16,9 @@
 **A terminal-native artificial-life laboratory where particles become populations, traits become inheritance, and scarcity changes who survives.**
 
 [Releases](https://github.com/ShamelesAbyss/Rusticles/releases) · [Quick start](#-quick-start) · [Ecology](#-the-living-engine) · [Experiments](#-the-second-genesis-experiment) · [Performance](#-performance-core) · [Controls](#-laboratory-controls)
+
+[![Windows x64](https://img.shields.io/badge/Download-Windows%20x64-6f44c4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ShamelesAbyss/Rusticles/releases/latest)
+[![Linux x86--64](https://img.shields.io/badge/Download-Linux%20x86--64-127f76?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/ShamelesAbyss/Rusticles/releases/latest)
 
 </div>
 
@@ -98,7 +107,7 @@ The current renderer uses native terminal glyphs to represent particle density:
 
 Species colors: amber, magenta, cyan, red, green, violet, orange and white. Cellular states have separate glyphs and colors. Mixed-species stacks receive distinct colors. The live HUD reports seed, ticks, population, cell states, mode, lineage and energy/resource statistics, and per-subsystem timings.
 
-> The banner is original conceptual branding, not a screenshot. The inherited `img/` GIFs and images depict the historical Smarticles desktop GUI, not today's Rusticles terminal application. A current runtime capture is still needed.
+> The spiral lineage emblem and hero banner are original conceptual branding, not screenshots. The inherited `img/` GIFs and images depict the historical Smarticles desktop GUI, not today's Rusticles terminal application. A current runtime capture is still needed.
 
 ## 🧪 The Second Genesis experiment
 
@@ -228,6 +237,8 @@ Rusticles is a fork of [ChevyRay/Smarticles](https://github.com/ChevyRay/smartic
 
 Distributed under the [MIT License](LICENSE).
 
+[Visual identity and reusable logo assets](docs/branding/README.md)
+
 ---
 
 <div align="center">
@@ -237,6 +248,8 @@ Distributed under the [MIT License](LICENSE).
 *June 21, 2003 – November 13, 2026*
 
 *For the life that touched mine, and the beauty that continues to grow from it.*
+
+<img src="docs/branding/rusticles-emblem.svg" width="80" alt="Rusticles lineage emblem">
 
 **RUSTICLES / SECOND GENESIS**
 
