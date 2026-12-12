@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Build release executable
+        run: cargo build --locked --release
+      - name: Ecology headless smoke run
+        run: cargo run --locked --release -- --headless --seed 424242 --ticks 128 --width 96 --height 48 --particles 250
+      - name: Dense-cluster headless smoke run
+        run: cargo run --locked --release -- --headless --seed 424242 --ticks 128 --width 120 --height 40 --particles 500 --cluster-radius 4
+      - name: Classic control smoke run
+        run: cargo run --locked --release -- --headless --seed 424242 --ticks 128 --width 96 --height 48 --particles 250 --classic

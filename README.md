@@ -1,77 +1,74 @@
-# Smarticles
-A Rust port of [Brainxyz's Artificial Life](https://www.youtube.com/watch?v=0Kx4Y9TVMGg)
-simulator with some fun features.
+# Rusticles
 
-> *A simple program to simulate primitive Artificial Life using simple rules of
-> attraction or repulsion among atom-like particles, producing complex
-> self-organzing life-like patterns.*
-> 
-> – from the [original repository](https://github.com/hunar4321/life_code)
+Rusticles is a terminal-native artificial-life simulation. Eight particle kinds move under pairwise attraction and repulsion rules, sharing a grid with Conway-style cellular life. New worlds also run an optional ecology: particles consume and secrete local nutrients, carry inherited traits, reproduce with mutations, and die when energy runs out.
 
-![animation of the app simulating particles](./img/app_anim.gif)
+## Run it
 
-## Running the App
+Install the stable Rust toolchain, then build and start Rusticles from the repository root:
 
-To run this, you will need Rust installed, which you can do by following the
-installation instructions on the [Rust website](https://www.rust-lang.org/).
-You should then have `cargo` installed, which is the command line program
-for managing and running Rust projects.
-
-You can check your version of `cargo` in the command line:
-
-```commandline
-cargo --version
-cargo 1.64.0-nightly (85b500cca 2022-07-24)
+```powershell
+cargo run --release
 ```
 
-Once done, download or clone this repository to your preferred location and
-run the program using `cargo` like so:
+The interactive app uses the current terminal size. Its first run creates a random world. A snapshot is stored at `saves/rusticles_memory.json` when you save or quit. Save writes use a temporary file in the same directory and replace the destination atomically.
 
-```commandline
-cd ~/Rust/smarticles
-cargo run
+To build without opening the interface, use `cargo build --release`. Rusticles is an application, so `Cargo.lock` is committed and builds can use `--locked`.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| `q` | Save and quit |
+| `s` | Save |
+| `n` | Create a new world and replace the current save |
+| `r` | Reroll a world for the current session |
+| `Space` or `p` | Pause or resume |
+| `.` | Advance one tick while paused |
+| `e` | Toggle ecology on or off |
+| `+` or `=` | Increase simulation speed |
+| `-` | Decrease simulation speed |
+
+A new world enables ecology. Saves created by older Rusticles versions load in classic mode because they have no ecology setting. Toggling ecology does not erase its saved traits or resource field.
+
+## Run a reproducible experiment
+
+Headless mode runs the same simulation code without terminal rendering. This command fixes the seed, dimensions, starting population, mode, and tick count:
+
+```powershell
+cargo run --release -- --headless --seed 424242 --ticks 8000 --width 96 --height 48 --particles 250
 ```
 
-## How to Use It
+The JSON result reports births, mutation events, deaths, active lineages, generation, resource and trait means, tick-time percentiles, bucket load, and a same-build state fingerprint. Add `--classic` for the same-seed control. Add `--cluster-radius 4` to begin with a seeded circular cluster. See [EXPERIMENTS.md](EXPERIMENTS.md) for the recorded discovery and performance runs.
 
-First, watch it in action. Press the `Randomize` button, which will spawn a
-bunch of particles with randomized settings. Then, press `Play` to run the
-simulation.
+The fingerprint is intended for replay checks with the same build and configuration. It is not a promise of bit-for-bit identity across compiler versions, CPU architectures, or future simulation changes.
 
-![screenshot of the app's basic controls](./img/random_play.png)
+## What the ecology records
 
-Try randomizing it a few times and seeing what kind of results you get.
+Each particle has a stable ID, parent ID, generation, lineage ID, energy, and genome. Genome values affect motility, adhesion, chemotaxis, metabolism, and secretion. Reproduction copies the parent's genome and sometimes mutates one trait. A mutated offspring starts a new lineage ID; descendants that do not mutate keep it. Rusticles records cumulative births, mutation events, and deaths. The HUD's active-lineage count is the number of distinct lineage IDs among living particles, not the number of lineages ever observed.
 
-![animation of the app simulating particles](./img/app_anim2.gif)
+Nutrients diffuse locally, recover slowly, and receive small emissions from cellular states and particle secretion. Particle uptake changes energy. Reproduction and starvation change the population. The classic control disables this ecological update and inherited-trait effects while leaving the particle/cellular simulation active.
 
-There are 4 particle types. You can change the behavior of each with the sliders:
+## Build and test
 
-![screenshot of particle's parameters](./img/params.png)
+```powershell
+cargo fmt --all -- --check
+cargo test --locked --all-targets
+cargo clippy --locked --all-targets -- -D warnings
+cargo build --locked --release
+```
 
-`Power` is the particle's attraction to particles of the other type. A positive
-number means it is attracted to them, and negative means it is repulsed away.
-`Radius` is how far away the particle can sense particles of that type.
+GitHub Actions runs those checks and headless smoke experiments on Windows and Linux. The Windows workflow job builds the native x64 executable; no release package has been published for this branch.
 
-You can adjust these parameters while the simulation is running if you want to
-see the effect they have:
+## Performance and limits
 
-## Sharing Simulations
+On the Windows development host used for the recorded benchmarks (Intel Core i9-14900HX, 31.8 GiB RAM), particle updates use Rayon. At 120 × 40 cells and 200 ticks, p95 tick time measured 1.38 ms at 250 particles, 3.30 ms at 1,000, and 4.66 ms at 2,000. These are headless CPU simulation timings, not rendered frame rates. No GPU acceleration or GPU benchmark is implemented.
 
-The `Seed` field is the *D.N.A* of your particle system. It contains all the
-information needed to replicate the current simulation. Pressing `Randomize`
-will give you random seeds, but you can also enter a custom one.
+The spatial interaction search caps each particle at 32 neighbor candidates. Extremely dense clusters can therefore omit interactions and produce behavior that differs from all-pairs particle life. The recorded ecology trial produced births and deaths but only generation 2; it does not establish long-lived adaptation or complex selection. See the experiment note for the exact parameters and output.
 
-What does *your* name look like?
+The program is a Crossterm/Ratatui terminal application, not the old egui desktop interface shown in the inherited image files. Every image in `img/` is a historical Smarticles-ancestor screenshot or animation and is retained for provenance; none is a capture of the current Rusticles terminal UI. No current terminal screenshot is bundled yet.
 
-![simulation using "chevy" as the seed](./img/custom_seed.gif)
+## Lineage and inspiration
 
-> ☝️ literally the inside of my brain ☝️
+Rusticles preserves its Git ancestry from [ChevyRay/Smarticles](https://github.com/ChevyRay/smarticles), including the shared ancestor recorded in [AUDIT.md](AUDIT.md). Smarticles' MIT license and original author credit remain in the repository. The old README's conceptual reference resolves to [hunar4321/particle-life](https://github.com/hunar4321/particle-life), a separate particle-life project.
 
-If you start adjusting parameters, you'll notice the seed changes to a code
-that begins with the `@` symbol. These are custom-encoded simulations, which
-you can share by copying the entire code.
-
-The code will be partially cut-off by the textbox, so make sure you select it all
-before copying.
-
-![screenshot of particle's parameters](./img/custom_code.png)
+Rusticles is distributed under the MIT License. See [`LICENSE`](LICENSE) for the complete terms.
